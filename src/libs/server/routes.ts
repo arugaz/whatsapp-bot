@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "crypto"
 import { FastifyInstance } from "fastify"
 import WAClient from "../../libs/whatsapp"
 
@@ -5,12 +6,20 @@ import WAClient from "../../libs/whatsapp"
  * This APP Just an example how to use fastify with aruga
  */
 
+// Hash both sides so they have equal length, then compare in constant time
+const isValidSecret = (secret: string): boolean => {
+  if (!secret || !process.env.SECRET_API) return false
+  const a = createHash("sha256").update(secret).digest()
+  const b = createHash("sha256").update(process.env.SECRET_API).digest()
+  return timingSafeEqual(a, b)
+}
+
 export const whatsappRoutes = (fastify: FastifyInstance, aruga: WAClient) => {
   fastify.register(
     async (instance) => {
       instance.addHook("onRequest", async (request, reply) => {
         const { secret } = request.query as { secret: string }
-        if (!secret || secret !== process.env.SECRET_API) {
+        if (typeof secret !== "string" || !isValidSecret(secret)) {
           reply.code(403)
           throw new Error("Unauthorized access")
         }
